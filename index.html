@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Chat Fácil Pro con Perfil Editable</title>
+<style>
+  html, body { margin:0; padding:0; width:100%; height:100%; font-family:Arial,sans-serif; }
+  body { display:flex; flex-direction:column; background:#e5ddd5; transition:background 0.3s; color:#000; }
+  header { background:#128C7E; color:white; padding:10px; display:flex; justify-content:space-between; align-items:center; flex-shrink:0; position: relative; }
+  .profile { display:flex; align-items:center; }
+  .profile img { border-radius:50%; width:40px; height:40px; margin-right:10px; border:2px solid #fff; background:#fff;}
+  #menu { background: none; border: none; color: white; font-size: 24px; cursor: pointer; user-select: none;}
+  #menu-dropdown {
+    display: none; position: absolute; top: 60px; right: 10px; background: white; color: #333;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.2); border-radius: 5px; z-index: 10; min-width: 200px;
+  }
+  #menu-dropdown a, .color-option {
+    padding: 10px 20px; display: block; cursor: pointer;
+    text-decoration: none; color: #128C7E; border-bottom: 1px solid #eee;
+  }
+  #menu-dropdown a:hover, .color-option:hover { background: #e0f2f1;}
+  .color-option { user-select:none; }
+  .profile-edit-container {
+    padding: 10px 20px;
+  }
+  .profile-edit-container input[type="text"] {
+    width: calc(100% - 90px);
+    padding: 6px 10px;
+    font-size: 14px;
+  }
+  .profile-edit-container button {
+    padding: 6px 10px;
+    font-size: 14px;
+    background: #128C7E;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    margin-left: 8px;
+  }
+  /* Mantiene el resto igual, incluido status bar, chat window, etc. */
+  .status-bar { display: flex; overflow-x: auto; background: #f0f0f0; padding: 5px; gap: 10px; flex-shrink: 0; }
+  .status { width: 50px; height: 50px; border-radius: 50%; border: 2px solid #128C7E; display: flex;
+    align-items: center; justify-content: center; overflow: hidden; cursor: pointer; position: relative;}
+  .status img, .status video { width: 100%; height: 100%; object-fit: cover;}
+  .status-popup {
+    display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    background: white; padding: 10px; border-radius: 10px; z-index: 20; text-align: center;
+    box-shadow: 0 0 10px rgba(0,0,0,0.3); max-width: 90vw; max-height: 90vh; overflow: auto;
+  }
+  .status-popup img, .status-popup video {
+    max-width: 100%; max-height: 70vh;
+  }
+  .chat-window {
+    flex: 1; display: flex; flex-direction: column; background: white; border-radius: 10px;
+    overflow: hidden; margin: 5px;
+  }
+  #messages { flex: 1; overflow-y:auto; padding: 10px; display: flex; flex-direction: column; }
+  .message { padding: 8px; margin: 4px; border-radius: 10px; max-width: 75%; word-break: break-word; font-size: 14px;}
+  .sent { background: #DCF8C6; align-self: flex-end;}
+  .received { background: #F1F1F1; align-self: flex-start;}
+  .input-container { display: flex; gap: 5px; padding: 10px; flex-shrink: 0;}
+  input[type="text"] { flex:1; padding:8px; border-radius:20px; border:1px solid #ccc;}
+  button { background:#128C7E; color:white; border:none; border-radius:10px; padding:8px; cursor:pointer; font-size:14px;}
+  .button-container { display: flex; justify-content: space-between; gap: 8px; padding: 8px; flex-shrink: 0; }
+  #end-call-btn { background:red; display:none; width:calc(100% - 16px); margin:8px auto 0; flex-shrink:0;}
+  #video-container { display:none; flex:1; margin-top:8px; position:relative; }
+  #video-container video { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; }
+  #record-indicator {
+    display: none; position: absolute; bottom: 60px; left: 50%; transform: translateX(-50%);
+    background: #d32f2f; color: #fff; padding: 6px 12px; border-radius: 20px; font-size: 12px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.3); animation: pulse 1s infinite; z-index: 50;
+  }
+  @keyframes pulse {0%{transform:translateX(-50%) scale(1);}50%{transform:translateX(-50%) scale(1.1);}100%{transform:translateX(-50%) scale(1);}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="profile">
+    <!-- Imagen de perfil fija embebida -->
+    <img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD//gA7Q1JFQVRPUjozRTI2QzRFNTMtNjY0RC00NUI1LUJGNzQtNUMxMkZFNUVDNkNGAAACqElEQVR42u2bzW3bMAyGqz0+USlfAK8KXaArT7TYuWx0FK8FfuH2T+gQgCwVUl8hQ+Vn3kYWF/C7gZNPCxOqJBq3vGIlpiICNnXr1fS7SPjNCz98vg2WViQAPiDHkeggABwZEpEKQXqw8KkAKAgm7Q4IxKiHzRaFbRHos6iMTYExIoVf8YjsIMHLXDmra4FCCOGQPG1G8ehqTAxEm/WwF41AqKSUlYwgIfgCwjLPUP0XxhIHwKuRCmL0DjAxAwKiAAIp7A2QOniZTnZlZoUkZJ6SC838HcIu1+gyXYXvXG6cH2lLQ+BRwT0HgUf7PiWyV7psjshlA4/1gsT0hMcjlpTSccPZVvi/iHHYtw28ME6oSBBtNNwrErLyiT/J5r37nQhIV9VeaiEv39CskT2M4rhpH2R7QmrTH3RvxgYCFHNPwwQA20rxMtwbbVHdpjv7YNIe1Qfx1gMMZLLmaCdXzq8H6eNO+w4B7ToBDYmTTRqtMDN+8BurmoQfzrhiMTSynGdiEwAAABpyAgkRYFPPBLRqnVlTkXpG32SgMyhAzfKNbnTLZpVOmrhK85BribkEkStNO4h+1bmSpvSC0qYn3NBNQM42SxxDLwbyw5nQbGRy6x5l3B5oEHL5PboRjNuUKivTxcCCUgWA9zc3DL3/hmW/YOwJwbAh3iSDoIMJASjj9G3dYvApgveQKkAiACNE2OHMZhj9CZ6kODe6wHeDYkgDJwKKSlzHlFQAGTnkHkWGZZ4WH50cGPBG3VgyE+GXb9OmocKAKeHeJAfLIuNGE9mA3kwdeBDrDTzB5U8iFwF5rbkSuyg7WFyhjWdJMQ8yQAAAf8/0R0bRGKpUAAAAAElFTkSuQmCC" alt="Perfil" />
+    <div>
+      <div id="username-display">Usuario</div>
+      <small>En línea</small>
+    </div>
+  </div>
+  <button id="menu" title="Configuración">⚙️</button>
+</header>
+
+<div id="menu-dropdown">
+  <a onclick="document.getElementById('status-upload').click()">Subir estado</a>
+
+  <div class="profile-edit-container">
+    <label for="username-edit-input" style="color:#128C7E; font-weight:bold;">Editar Nombre:</label><br />
+    <input type="text" id="username-edit-input" placeholder="Nuevo nombre" />
+    <button id="save-username-btn">Guardar</button>
+  </div>
+
+  <a onclick="alert('Función Cerrada')">Cerrar sesión</a>
+  <div class="color-option" onclick="changeBackgroundColor('#e5ddd5')">Fondo Claro</div>
+  <div class="color-option" onclick="changeBackgroundColor('#212121')">Tema Oscuro</div>
+  <div class="color-option" onclick="changeBackgroundColor('#e0f7fa')">Fondo Azul Claro</div>
+  <div class="color-option" onclick="changeBackgroundColor('#e8f5e9')">Fondo Verde Claro</div>
+  <div class="color-option" onclick="changeBackgroundColor('#ffebee')">Fondo Rosa Claro</div>
+</div>
+
+<div class="status-bar" id="status-bar"></div>
+<input type="file" id="status-upload" accept="image/*,video/*" style="display:none" />
+<div id="status-popup" class="status-popup"></div>
+
+<div class="chat-window">
+  <div id="messages"></div>
+  <div class="input-container">
+    <input type="text" id="message-input" placeholder="Escribe un mensaje..." />
+    <button type="button" id="send-btn">Enviar</button>
+    <button type="button" onclick="document.getElementById('file-upload').click()">📎</button>
+    <input type="file" id="file-upload" style="display:none" />
+  </div>
+  <div class="button-container">
+    <button id="mic-btn">🎤</button>
+    <button id="location-btn">📍</button>
+    <button id="call-btn">📞</button>
+    <button id="video-call-btn">📹</button>
+  </div>
+  <button id="end-call-btn">Colgar</button>
+  <div id="video-container">
+    <video id="video-preview" autoplay muted playsinline></video>
+  </div>
+</div>
+
+<div id="record-indicator">🔴 Grabando... 0s</div>
+
+<!-- Firebase (compatibilidad para uso sencillo en HTML) -->
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-analytics-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-storage-compat.js"></script>
+
+<script>
+  // Firebase config
+  const firebaseConfig = {
+    apiKey: "AIzaSyBiY1zzmLq9wiNJaEUg8Yb7hDhzrMYnxME",
+    authDomain: "chatfacil-b6577.firebaseapp.com",
+    databaseURL: "https://chatfacil-b6577-default-rtdb.firebaseio.com",
+    projectId: "chatfacil-b6577",
+    storageBucket: "chatfacil-b6577.appspot.com",
+    messagingSenderId: "369042411631",
+    appId: "1:369042411631:web:b545031d7cf92f04d43d9a",
+    measurementId: "G-SWDJW8KYLM"
+  };
+  firebase.initializeApp(firebaseConfig);
+  firebase.analytics();
+
+  const db = firebase.database();
+  const storage = firebase.storage();
+
+  // Elementos
+  const messagesDiv = document.getElementById('messages');
+  const messageInput = document.getElementById('message-input');
+  const sendBtn = document.getElementById('send-btn');
+  const statusUpload = document.getElementById('status-upload');
+  const statusBar = document.getElementById('status-bar');
+  const statusPopup = document.getElementById('status-popup');
+  const fileUpload = document.getElementById('file-upload');
+  const usernameDisplay = document.getElementById('username-display');
+  const menuDropdown = document.getElementById('menu-dropdown');
+  const usernameEditInput = document.getElementById('username-edit-input');
+  const saveUsernameBtn = document.getElementById('save-username-btn');
+
+  // Menú desplegable
+  const menuBtn = document.getElementById('menu');
+  menuBtn.addEventListener('click', () => {
+    menuDropdown.style.display = menuDropdown.style.display === 'block' ? 'none' : 'block';
+  });
+
+  function changeBackgroundColor(color) {
+    document.body.style.background = color;
+  }
+
+  // Uso id fijo en localStorage para simular usuarios sin autenticación
+  let localUserId = localStorage.getItem('chatFacilUserId');
+  if (!localUserId) {
+    localUserId = 'user-' + Date.now();
+    localStorage.setItem('chatFacilUserId', localUserId);
+  }
+
+  // Cargar nombre guardado o crear
+  function loadUserName() {
+    db.ref('users/' + localUserId + '/name').once('value', snapshot => {
+      const name = snapshot.val();
+      if (name) {
+        usernameDisplay.textContent = name;
+        usernameEditInput.value = name;
+      } else {
+        usernameDisplay.textContent = 'Usuario';
+      }
+    });
+  }
+  loadUserName();
+
+  // Guardar nuevo nombre usuario
+  saveUsernameBtn.addEventListener('click', () => {
+    const newName = usernameEditInput.value.trim();
+    if (newName.length === 0) return alert('Ingresa un nombre válido.');
+    db.ref('users/' + localUserId).set({ name: newName }).then(() => {
+      usernameDisplay.textContent = newName;
+      alert('Nombre guardado.');
+      menuDropdown.style.display = 'none';
+    });
+  });
+
+  // Enviar mensaje
+  sendBtn.addEventListener('click', sendMessage);
+  messageInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') sendMessage();
+  });
+
+  function sendMessage() {
+    let text = messageInput.value.trim();
+    if (!text) return;
+
+    db.ref('messages').push({
+      text,
+      sender: localUserId,
+      timestamp: Date.now()
+    });
+
+    messageInput.value = '';
+  }
+
+  // Mostrar mensajes
+  db.ref('messages').on('child_added', snapshot => {
+    const msg = snapshot.val();
+    displayMessage(msg);
+  });
+
+  function displayMessage(msg) {
+    const div = document.createElement('div');
+    const isMe = msg.sender === localUserId;
+
+    div.className = isMe ? 'message sent' : 'message received';
+
+    if (msg.imageUrl) {
+      const img = document.createElement('img');
+      img.src = msg.imageUrl;
+      img.style.maxWidth = '200px';
+      img.style.borderRadius = '10px';
+      div.appendChild(img);
+    } else if (msg.videoUrl) {
+      const video = document.createElement('video');
+      video.src = msg.videoUrl;
+      video.controls = true;
+      video.autoplay = false;
+      video.style.maxWidth = '200px';
+      video.style.borderRadius = '10px';
+      div.appendChild(video);
+    } else if (msg.audioUrl) {
+      const audio = document.createElement('audio');
+      audio.controls = true;
+      audio.src = msg.audioUrl;
+      div.appendChild(audio);
+    } else if (msg.locationUrl) {
+      const link = document.createElement('a');
+      link.href = msg.locationUrl;
+      link.target = '_blank';
+      link.textContent = 'Ubicación';
+      div.appendChild(link);
+    } else if (msg.fileUrl) {
+      const link = document.createElement('a');
+      link.href = msg.fileUrl;
+      link.target = '_blank';
+      link.textContent = 'Archivo';
+      div.appendChild(link);
+    } else if (msg.text) {
+      div.textContent = msg.text;
+    }
+
+    messagesDiv.appendChild(div);
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+  }
+
+  // Subir estado (imagen/video)
+  statusUpload.addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const fileName = Date.now() + '_' + file.name;
+    const storageRef = storage.ref('status/' + fileName);
+    storageRef.put(file).then(() => {
+      storageRef.getDownloadURL().then(url => {
+        let statusData = { sender: localUserId, timestamp: Date.now() };
+        if (file.type.startsWith('image/')) statusData.imageUrl = url;
+        else if (file.type.startsWith('video/')) statusData.videoUrl = url;
+        db.ref('status').push(statusData);
+      });
+    });
+  });
+
+  // Mostrar estados
+  db.ref('status').on('child_added', snapshot => {
+    const status = snapshot.val();
+    const statusElement = document.createElement('div');
+    statusElement.className = 'status';
+    if (status.imageUrl) {
+      const img = document.createElement('img');
+      img.src = status.imageUrl;
+      statusElement.appendChild(img);
+    } else if (status.videoUrl) {
+      const video = document.createElement('video');
+      video.src = status.videoUrl;
+      video.muted = true;
+      video.loop = true;
+      video.autoplay = true;
+      statusElement.appendChild(video);
+    }
+    statusElement.onclick = () => showStatusPopup(status);
+    statusBar.appendChild(statusElement);
+  });
+
+  function showStatusPopup(status) {
+    statusPopup.innerHTML = '';
+    if (status.imageUrl) {
+      const img = document.createElement('img');
+      img.src = status.imageUrl;
+      statusPopup.appendChild(img);
+    } else if (status.videoUrl) {
+      const video = document.createElement('video');
+      video.controls = true;
+      video.src = status.videoUrl;
+      statusPopup.appendChild(video);
+    }
+    statusPopup.style.display = 'block';
+  }
+  statusPopup.addEventListener('click', () => {
+    statusPopup.style.display = 'none';
+  });
+
+  // Subir archivo adjunto para mensaje
+  fileUpload.addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const fileName = Date.now() + '_' + file.name;
+    const storageRef = storage.ref('files/' + fileName);
+    storageRef.put(file).then(() => {
+      storageRef.getDownloadURL().then(url => {
+        let msg = { sender: localUserId, timestamp: Date.now() };
+        if (file.type.startsWith('image/')) msg.imageUrl = url;
+        else if (file.type.startsWith('video/')) msg.videoUrl = url;
+        else msg.fileUrl = url;
+        db.ref('messages').push(msg);
+      });
+    });
+    e.target.value = ''; // reset input
+  });
+</script>
+
+</body>
+</html>
